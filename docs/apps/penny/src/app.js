@@ -57,7 +57,6 @@ function rangeLabel() {
   const r = range();
   if (state.period === 'monthly') return r.start.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   if (state.period === 'daily') return r.start.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-  if (state.period === 'ytd') return `Jan 1 – ${shortDate(addDays(r.end, -1))}, ${r.start.getFullYear()}`;
   if (state.period === 'all') return `All time · since ${r.start.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`;
   return `${shortDate(r.start)} – ${shortDate(addDays(r.end, -1))}, ${r.start.getFullYear()}`;
 }
@@ -124,12 +123,12 @@ function registerOfflineDiagnostics() {
   });
 }
 function periodControls() {
-  return `<section class="period-toolbar" aria-label="Spending period"><div class="segmented" role="group" aria-label="Period">${[['monthly', 'Monthly'], ['ytd', 'Year to date'], ['all', 'All time'], ['biweekly', 'Biweekly'], ['weekly', 'Weekly'], ['daily', 'Daily']].map(([key, label]) => `<button data-period="${key}" aria-pressed="${state.period === key}" class="${state.period === key ? 'selected' : ''}">${label}</button>`).join('')}</div><div class="date-controls"><button class="icon-button" data-action="previous" aria-label="Previous period">${icon('left')}</button><button class="date-range ${state.period === 'custom' ? 'custom-active' : ''}" data-action="range">${icon('calendar')}<span>${rangeLabel()}</span>${icon('down')}</button><button class="icon-button" data-action="next" aria-label="Next period">${icon('right')}</button></div></section>`;
+  return `<section class="period-toolbar" aria-label="Spending period"><div class="segmented" role="group" aria-label="Period">${[['monthly', 'Monthly'], ['all', 'All time'], ['weekly', 'Weekly'], ['daily', 'Daily']].map(([key, label]) => `<button data-period="${key}" aria-pressed="${state.period === key}" class="${state.period === key ? 'selected' : ''}">${label}</button>`).join('')}</div><div class="date-controls"><button class="icon-button" data-action="previous" aria-label="Previous period">${icon('left')}</button><button class="date-range ${state.period === 'custom' ? 'custom-active' : ''}" data-action="range">${icon('calendar')}<span>${rangeLabel()}</span>${icon('down')}</button><button class="icon-button" data-action="next" aria-label="Next period">${icon('right')}</button></div></section>`;
 }
 function summaryCards() {
   const items = currentRecords(), total = totalCents(items), prior = totalCents(inRange(records(), previousRange(state.period, range())));
   const change = prior ? Math.round((total - prior) / prior * 100) : null;
-  const vsLabel = state.period === 'ytd' ? 'vs. the same time last year' : state.period === 'all' ? 'vs. year over year' : 'vs. previous period';
+  const vsLabel = state.period === 'all' ? 'vs. year over year' : 'vs. previous period';
   const activeDays = Math.max(1, Math.min(daysInRange(range()), daysInRange({ start: range().start, end: addDays(new Date(), 1) })));
   const average = total / (range().start > new Date() ? daysInRange(range()) : activeDays);
   const groups = categoriesFor(records()).map(c => ({ ...c, total: totalCents(items.filter(t => categoryKey(t.category) === categoryKey(c.id))) })).sort((a, b) => b.total - a.total);
@@ -279,7 +278,7 @@ document.addEventListener('click', async event => {
       case 'previous': case 'next': {
         const direction = target.dataset.action === 'previous' ? -1 : 1, r = range();
         if (state.period === 'custom') { const delta = daysInRange(r) * direction; state.custom = { start: localDay(addDays(r.start, delta)), end: localDay(addDays(r.end, delta - 1)) }; }
-        else if (state.period === 'ytd' || state.period === 'all') state.anchor = new Date(state.anchor.getFullYear() + direction, state.anchor.getMonth(), state.anchor.getDate());
+        else if (state.period === 'all') state.anchor = new Date(state.anchor.getFullYear() + direction, state.anchor.getMonth(), state.anchor.getDate());
         else state.anchor = state.period === 'monthly' ? new Date(r.start.getFullYear(), r.start.getMonth() + direction, 1) : addDays(r.start, daysInRange(r) * direction);
         render(); break;
       }

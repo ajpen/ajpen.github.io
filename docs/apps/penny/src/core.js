@@ -46,16 +46,9 @@ export function periodRange(period, anchor = new Date(), custom = null) {
     end = addDays(new Date(`${custom.end}T00:00:00`), 1);
   } else if (period === 'monthly') {
     start.setDate(1); end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
-  } else if (period === 'weekly' || period === 'biweekly') {
+  } else if (period === 'weekly') {
     start = addDays(start, -((start.getDay() + 6) % 7));
-    if (period === 'biweekly') {
-      const calendarDays = Math.round((Date.UTC(start.getFullYear(), start.getMonth(), start.getDate()) - Date.UTC(2024, 0, 1)) / 86400000);
-      if (((calendarDays / 7) % 2 + 2) % 2 === 1) start = addDays(start, -7);
-    }
-    end = addDays(start, period === 'weekly' ? 7 : 14);
-  } else if (period === 'ytd') {
-    end = addDays(start, 1);
-    start = new Date(anchor.getFullYear(), 0, 1);
+    end = addDays(start, 7);
   } else if (period === 'all') {
     end = addDays(start, 1);
     start = new Date(1970, 0, 1);
@@ -65,10 +58,10 @@ export function periodRange(period, anchor = new Date(), custom = null) {
 export const daysInRange = ({ start, end }) => Math.round((Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()) - Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) / 86400000);
 export function previousRange(period, range) {
   if (period === 'monthly') return { start: new Date(range.start.getFullYear(), range.start.getMonth() - 1, 1), end: range.start };
-  if (period === 'ytd' || period === 'all') {
+  if (period === 'all') {
     // Year over year: the same span in the prior year.
     const end = new Date(range.end.getFullYear() - 1, range.end.getMonth(), range.end.getDate());
-    return { start: period === 'all' ? range.start : new Date(range.start.getFullYear() - 1, 0, 1), end };
+    return { start: range.start, end };
   }
   return { start: addDays(range.start, -daysInRange(range)), end: range.start };
 }
