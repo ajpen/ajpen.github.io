@@ -43,13 +43,22 @@ let urlNotice = null;
 let channel = 'BroadcastChannel' in window ? new BroadcastChannel('penny-changes') : null;
 const money = cents => new Intl.NumberFormat('en-US', { style: 'currency', currency: settings.currency }).format(cents / 100);
 const records = () => state.demo ? demoTransactions : transactions;
-const range = () => periodRange(state.period, state.anchor, state.custom);
+const range = () => {
+  const r = periodRange(state.period, state.anchor, state.custom);
+  if (state.period === 'all') {
+    const first = records().reduce((min, t) => (t.date < min ? t.date : min), null);
+    if (first) r.start = new Date(first);
+  }
+  return r;
+};
 const currentRecords = () => inRange(records(), range()).sort((a, b) => new Date(b.date) - new Date(a.date));
 const shortDate = date => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 function rangeLabel() {
   const r = range();
   if (state.period === 'monthly') return r.start.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   if (state.period === 'daily') return r.start.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  if (state.period === 'ytd') return `Jan 1 – ${shortDate(addDays(r.end, -1))}, ${r.start.getFullYear()}`;
+  if (state.period === 'all') return `All time · since ${r.start.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`;
   return `${shortDate(r.start)} – ${shortDate(addDays(r.end, -1))}, ${r.start.getFullYear()}`;
 }
 function navItem(page, label, symbol) { return `<button class="nav-item ${state.page === page ? 'active' : ''}" data-page="${page}" ${state.page === page ? 'aria-current="page"' : ''}>${icon(symbol)}<span>${label}</span>${page === 'overview' ? '<span class="nav-dot"></span>' : ''}</button>`; }
@@ -115,15 +124,16 @@ function registerOfflineDiagnostics() {
   });
 }
 function periodControls() {
-  return `<section class="period-toolbar" aria-label="Spending period"><div class="segmented" role="group" aria-label="Period">${[['monthly', 'Monthly'], ['biweekly', 'Biweekly'], ['weekly', 'Weekly'], ['daily', 'Daily']].map(([key, label]) => `<button data-period="${key}" aria-pressed="${state.period === key}" class="${state.period === key ? 'selected' : ''}">${label}</button>`).join('')}</div><div class="date-controls"><button class="icon-button" data-action="previous" aria-label="Previous period">${icon('left')}</button><button class="date-range ${state.period === 'custom' ? 'custom-active' : ''}" data-action="range">${icon('calendar')}<span>${rangeLabel()}</span>${icon('down')}</button><button class="icon-button" data-action="next" aria-label="Next period">${icon('right')}</button></div></section>`;
+  return `<section class="period-toolbar" aria-label="Spending period"><div class="segmented" role="group" aria-label="Period">${[['monthly', 'Monthly'], ['ytd', 'Year to date'], ['all', 'All time'], ['biweekly', 'Biweekly'], ['weekly', 'Weekly'], ['daily', 'Daily']].map(([key, label]) => `<button data-period="${key}" aria-pressed="${state.period === key}" class="${state.period === key ? 'selected' : ''}">${label}</button>`).join('')}</div><div class="date-controls"><button class="icon-button" data-action="previous" aria-label="Previous period">${icon('left')}</button><button class="date-range ${state.period === 'custom' ? 'custom-active' : ''}" data-action="range">${icon('calendar')}<span>${rangeLabel()}</span>${icon('down')}</button><button class="icon-button" data-action="next" aria-label="Next period">${icon('right')}</button></div></section>`;
 }
 function summaryCards() {
   const items = currentRecords(), total = totalCents(items), prior = totalCents(inRange(records(), previousRange(state.period, range())));
   const change = prior ? Math.round((total - prior) / prior * 100) : null;
+  const vsLabel = state.period === 'ytd' ? 'vs. the same time last year' : state.period === 'all' ? 'vs. year over year' : 'vs. previous period';
   const activeDays = Math.max(1, Math.min(daysInRange(range()), daysInRange({ start: range().start, end: addDays(new Date(), 1) })));
   const average = total / (range().start > new Date() ? daysInRange(range()) : activeDays);
   const groups = categoriesFor(records()).map(c => ({ ...c, total: totalCents(items.filter(t => categoryKey(t.category) === categoryKey(c.id))) })).sort((a, b) => b.total - a.total);
-  return `<section class="summary-grid" aria-label="Spending summary"><article class="summary-card total-card"><div class="metric-label">Total spent <span class="metric-icon">${icon('wallet')}</span></div><div class="metric-value">${money(total)}</div><div class="metric-foot">${change !== null ? `<span class="change ${change > 0 ? 'up' : ''}">${icon(change > 0 ? 'arrow' : 'down')} ${Math.abs(change)}%</span><span>vs. previous period</span>` : `<span class="neutral-pill">${icon('clock')} ${items.length ? 'A fresh perspective' : 'A fresh start'}</span><span>${items.length ? 'Your spending so far' : 'Your story starts here'}</span>`}</div></article>
+  return `<section class="summary-grid" aria-label="Spending summary"><article class="summary-card total-card"><div class="metric-label">Total spent <span class="metric-icon">${icon('wallet')}</span></div><div class="metric-value">${money(total)}</div><div class="metric-foot">${change !== null ? `<span class="change ${change > 0 ? 'up' : ''}">${icon(change > 0 ? 'arrow' : 'down')} ${Math.abs(change)}%</span><span>${vsLabel}</span>` : `<span class="neutral-pill">${icon('clock')} ${items.length ? 'A fresh perspective' : 'A fresh start'}</span><span>${items.length ? 'Your spending so far' : 'Your story starts here'}</span>`}</div></article>
   <article class="summary-card"><div class="metric-label">Daily average <span class="metric-icon soft">${icon('chart')}</span></div><div class="metric-value">${money(average)}</div><div class="metric-foot"><span>Across ${range().start <= new Date() && range().end > new Date() ? 'elapsed days this period' : 'the selected period'}</span></div></article>
   <article class="summary-card"><div class="metric-label">Top category <span class="metric-icon soft">${icon(groups[0].total ? groups[0].icon : 'grid')}</span></div><div class="metric-value category-value">${groups[0].total ? groups[0].name : 'Room to discover'}</div><div class="metric-foot">${groups[0].total ? `<i class="color-dot" style="--dot:${groups[0].color}"></i><strong>${money(groups[0].total)}</strong><span>· ${Math.round(groups[0].total / total * 100)}% of spending</span>` : '<span>Add a transaction to find your patterns</span>'}</div></article></section>`;
 }
@@ -269,6 +279,7 @@ document.addEventListener('click', async event => {
       case 'previous': case 'next': {
         const direction = target.dataset.action === 'previous' ? -1 : 1, r = range();
         if (state.period === 'custom') { const delta = daysInRange(r) * direction; state.custom = { start: localDay(addDays(r.start, delta)), end: localDay(addDays(r.end, delta - 1)) }; }
+        else if (state.period === 'ytd' || state.period === 'all') state.anchor = new Date(state.anchor.getFullYear() + direction, state.anchor.getMonth(), state.anchor.getDate());
         else state.anchor = state.period === 'monthly' ? new Date(r.start.getFullYear(), r.start.getMonth() + direction, 1) : addDays(r.start, daysInRange(r) * direction);
         render(); break;
       }

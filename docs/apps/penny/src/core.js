@@ -53,12 +53,23 @@ export function periodRange(period, anchor = new Date(), custom = null) {
       if (((calendarDays / 7) % 2 + 2) % 2 === 1) start = addDays(start, -7);
     }
     end = addDays(start, period === 'weekly' ? 7 : 14);
+  } else if (period === 'ytd') {
+    end = addDays(start, 1);
+    start = new Date(anchor.getFullYear(), 0, 1);
+  } else if (period === 'all') {
+    end = addDays(start, 1);
+    start = new Date(1970, 0, 1);
   } else end = addDays(start, 1);
   return { start, end };
 }
 export const daysInRange = ({ start, end }) => Math.round((Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()) - Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) / 86400000);
 export function previousRange(period, range) {
   if (period === 'monthly') return { start: new Date(range.start.getFullYear(), range.start.getMonth() - 1, 1), end: range.start };
+  if (period === 'ytd' || period === 'all') {
+    // Year over year: the same span in the prior year.
+    const end = new Date(range.end.getFullYear() - 1, range.end.getMonth(), range.end.getDate());
+    return { start: period === 'all' ? range.start : new Date(range.start.getFullYear() - 1, 0, 1), end };
+  }
   return { start: addDays(range.start, -daysInRange(range)), end: range.start };
 }
 export const inRange = (transactions, range) => transactions.filter(t => new Date(t.date) >= range.start && new Date(t.date) < range.end);
