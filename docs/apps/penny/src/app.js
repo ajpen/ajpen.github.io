@@ -123,7 +123,7 @@ function registerOfflineDiagnostics() {
   });
 }
 function periodControls() {
-  return `<section class="period-toolbar" aria-label="Spending period"><div class="segmented" role="group" aria-label="Period">${[['monthly', 'Monthly'], ['all', 'All time'], ['weekly', 'Weekly'], ['daily', 'Daily']].map(([key, label]) => `<button data-period="${key}" aria-pressed="${state.period === key}" class="${state.period === key ? 'selected' : ''}">${label}</button>`).join('')}</div><div class="date-controls"><button class="icon-button" data-action="previous" aria-label="Previous period">${icon('left')}</button><button class="date-range ${state.period === 'custom' ? 'custom-active' : ''}" data-action="range">${icon('calendar')}<span>${rangeLabel()}</span>${icon('down')}</button><button class="icon-button" data-action="next" aria-label="Next period">${icon('right')}</button></div></section>`;
+  return `<section class="period-toolbar" aria-label="Spending period"><div class="segmented" role="group" aria-label="Period">${[['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['all', 'All time']].map(([key, label]) => `<button data-period="${key}" aria-pressed="${state.period === key}" class="${state.period === key ? 'selected' : ''}">${label}</button>`).join('')}</div><div class="date-controls"><button class="icon-button" data-action="previous" aria-label="Previous period">${icon('left')}</button><button class="date-range ${state.period === 'custom' ? 'custom-active' : ''}" data-action="range">${icon('calendar')}<span>${rangeLabel()}</span>${icon('down')}</button><button class="icon-button" data-action="next" aria-label="Next period">${icon('right')}</button></div></section>`;
 }
 function summaryCards() {
   const items = currentRecords(), total = totalCents(items), prior = totalCents(inRange(records(), previousRange(state.period, range())));
@@ -193,7 +193,7 @@ function openTransaction(id) {
 }
 function openRange() {
   const r = range();
-  showDialog(`<div class="modal-heading"><div><span class="eyebrow">A DIFFERENT PERSPECTIVE</span><h2>Choose your dates.</h2></div><button class="icon-button" data-action="close" aria-label="Close date picker">${icon('close')}</button></div><div class="preset-dates"><button class="button secondary" data-preset="today">Today</button><button class="button secondary" data-preset="7">Last 7 days</button><button class="button secondary" data-preset="30">Last 30 days</button><button class="button secondary" data-preset="month">This month</button></div><form id="range-form"><div class="date-inputs"><label>From<input class="text-input" type="date" name="start" value="${localDay(r.start)}" required></label><label>To<input class="text-input" type="date" name="end" value="${localDay(addDays(r.end, -1))}" required></label></div><p class="form-error" id="range-error" role="alert"></p><button class="button primary save-button">Apply date range</button></form>`);
+  showDialog(`<div class="modal-heading"><div><span class="eyebrow">A DIFFERENT PERSPECTIVE</span><h2>Choose your dates.</h2></div><button class="icon-button" data-action="close" aria-label="Close date picker">${icon('close')}</button></div><div class="preset-dates"><button class="button secondary" data-preset="ytd">Year to Date</button><button class="button secondary" data-preset="7">Last 7 days</button><button class="button secondary" data-preset="14">Last 14 days</button><button class="button secondary" data-preset="month">This month</button></div><form id="range-form"><div class="date-inputs"><label>From<input class="text-input" type="date" name="start" value="${localDay(r.start)}" required></label><label>To<input class="text-input" type="date" name="end" value="${localDay(addDays(r.end, -1))}" required></label></div><p class="form-error" id="range-error" role="alert"></p><button class="button primary save-button">Apply date range</button></form>`);
 }
 function toast(message, undo) {
   clearTimeout(toastTimer);
@@ -258,7 +258,8 @@ document.addEventListener('click', async event => {
     }
     if (target.dataset.preset) {
       const key = target.dataset.preset, today = new Date();
-      if (key === 'today' || key === 'month') { state.period = key === 'today' ? 'daily' : 'monthly'; state.anchor = today; }
+      if (key === 'month') { state.period = 'monthly'; state.anchor = today; }
+      else if (key === 'ytd') { state.period = 'custom'; state.custom = { start: `${today.getFullYear()}-01-01`, end: localDay(today) }; }
       else { state.period = 'custom'; state.custom = { start: localDay(addDays(today, -Number(key) + 1)), end: localDay(today) }; }
       closeDialog(); render();
     }
